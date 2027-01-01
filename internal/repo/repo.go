@@ -97,6 +97,10 @@ func (r Repo) GetParsedRecords(id, from, to, mrTargetBranch string) ([]entities.
 	return pcommits, nil
 }
 
+func (r Repo) GetLatestRelease(id string) (string, error) {
+	return r.repoClient.GetLatestRelease(id)
+}
+
 func (r Repo) GetReleaseURL(id, tag string) (string, error) {
 	return r.repoClient.GetReleaseURL(id, tag)
 }
