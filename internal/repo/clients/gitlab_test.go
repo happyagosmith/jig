@@ -52,6 +52,33 @@ func TestGetReleaseURL(t *testing.T) {
 	assert.Equal(t, "https://gitlab.example.com/my/repo/releases/v1.0.0", releaseURL)
 }
 
+func TestGetLatestRelease(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/api/v4/projects/123/releases/permalink/latest":
+			rw.Write([]byte(`{"tag_name": "v2.1.0"}`))
+		case "/api/v4/projects/456/releases/permalink/latest":
+			rw.Write([]byte(`{"tag_name": ""}`))
+		default:
+			http.Error(rw, "Not found", http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	g, err := clients.NewGitLab(server.URL, "token")
+	assert.NoError(t, err)
+
+	tag, err := g.GetLatestRelease("123")
+	assert.NoError(t, err)
+	assert.Equal(t, "v2.1.0", tag)
+
+	_, err = g.GetLatestRelease("456")
+	assert.ErrorContains(t, err, "no tag name")
+
+	_, err = g.GetLatestRelease("999")
+	assert.Error(t, err)
+}
+
 func TestGetCommits(t *testing.T) {
 	gitSrv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		if req.URL.Path == "/api/v4/projects/1/repository/compare" {

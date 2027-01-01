@@ -10,6 +10,7 @@ type Repo struct {
 	FromTag          string         `yaml:"previousVersion,omitempty"`
 	ToTag            string         `yaml:"version,omitempty"`
 	CheckTag         string         `yaml:"checkVersion,omitempty"`
+	LatestRelease    bool           `yaml:"latestRelease,omitempty"`
 	Project          string         `yaml:"jiraProject,omitempty"`
 	Component        string         `yaml:"jiraComponent,omitempty"`
 	GitRepoURL       string         `yaml:"gitRepoURL,omitempty"`
@@ -31,6 +32,7 @@ func (r Repo) String() string {
 
 type RepoService interface {
 	GetParsedRecords(id, from, to, mrTargetBranch string) ([]ParsedRepoRecord, error)
+	GetLatestRelease(id string) (string, error)
 	GetReleaseURL(id, tag string) (string, error)
 	GetRepoURL(id string) (string, error)
 }

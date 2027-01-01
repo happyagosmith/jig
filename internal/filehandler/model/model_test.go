@@ -31,6 +31,11 @@ func (m *MockRepoParser) GetRepoURL(id string) (string, error) {
 	return args.Get(0).(string), args.Error(1)
 }
 
+func (m *MockRepoParser) GetLatestRelease(id string) (string, error) {
+	args := m.Called(id)
+	return args.Get(0).(string), args.Error(1)
+}
+
 func TestSetVersions(t *testing.T) {
 	tmpfile, err := os.CreateTemp("", "example.*.yaml")
 	if err != nil {
@@ -79,6 +84,122 @@ func TestSetVersions(t *testing.T) {
 	}
 
 	assert.Equal(t, wantContent, string(bytes))
+}
+
+func TestSetVersionsLatestRelease(t *testing.T) {
+	t.Run("updates version and previousVersion when latest release differs", func(t *testing.T) {
+		mockRepoParser := new(MockRepoParser)
+		mockRepoParser.On("GetLatestRelease", "owner/repo").Return("1.2.0", nil)
+
+		values := []byte("" +
+			"services:\n" +
+			"  - gitRepoID: owner/repo\n" +
+			"    previousVersion: 1.0.0\n" +
+			"    version: 1.1.0\n" +
+			"    latestRelease: true\n")
+
+		wantContent := "" +
+			"services:\n" +
+			"  - gitRepoID: owner/repo\n" +
+			"    previousVersion: 1.1.0\n" +
+			"    version: 1.2.0\n" +
+			"    latestRelease: true\n"
+
+		m, err := model.New(values,
+			model.WithRepoServices(map[string]entities.RepoService{"github": mockRepoParser}, "github"))
+		assert.NoError(t, err)
+
+		err = m.UpdateWithReposVersions("")
+		assert.NoError(t, err)
+
+		bytes, err := m.Yaml()
+		assert.NoError(t, err)
+		assert.Equal(t, wantContent, string(bytes))
+		mockRepoParser.AssertCalled(t, "GetLatestRelease", "owner/repo")
+	})
+
+	t.Run("keeps previousVersion unchanged when already on latest release", func(t *testing.T) {
+		mockRepoParser := new(MockRepoParser)
+		mockRepoParser.On("GetLatestRelease", "owner/repo").Return("1.1.0", nil)
+
+		values := []byte("" +
+			"services:\n" +
+			"  - gitRepoID: owner/repo\n" +
+			"    previousVersion: 1.0.0\n" +
+			"    version: 1.1.0\n" +
+			"    latestRelease: true\n")
+
+		m, err := model.New(values,
+			model.WithRepoServices(map[string]entities.RepoService{"github": mockRepoParser}, "github"))
+		assert.NoError(t, err)
+
+		err = m.UpdateWithReposVersions("")
+		assert.NoError(t, err)
+
+		bytes, err := m.Yaml()
+		assert.NoError(t, err)
+		assert.Equal(t, string(values), string(bytes))
+	})
+
+	t.Run("returns error when fetching latest release fails", func(t *testing.T) {
+		mockRepoParser := new(MockRepoParser)
+		mockRepoParser.On("GetLatestRelease", "owner/repo").Return("", fmt.Errorf("not found"))
+
+		values := []byte("" +
+			"services:\n" +
+			"  - gitRepoID: owner/repo\n" +
+			"    previousVersion: 1.0.0\n" +
+			"    version: 1.1.0\n" +
+			"    latestRelease: true\n")
+
+		m, err := model.New(values,
+			model.WithRepoServices(map[string]entities.RepoService{"github": mockRepoParser}, "github"))
+		assert.NoError(t, err)
+
+		err = m.UpdateWithReposVersions("")
+		assert.ErrorContains(t, err, "not found")
+	})
+
+	t.Run("returns error when no git service is configured", func(t *testing.T) {
+		values := []byte("" +
+			"services:\n" +
+			"  - gitRepoID: owner/repo\n" +
+			"    previousVersion: 1.0.0\n" +
+			"    version: 1.1.0\n" +
+			"    latestRelease: true\n")
+
+		m, err := model.New(values)
+		assert.NoError(t, err)
+
+		err = m.UpdateWithReposVersions("")
+		assert.ErrorContains(t, err, "vcs not set")
+	})
+
+	t.Run("uses service-specific gitProvider when fetching latest release", func(t *testing.T) {
+		glMock := new(MockRepoParser)
+		ghMock := new(MockRepoParser)
+		ghMock.On("GetLatestRelease", "owner/repo").Return("2.0.0", nil)
+
+		values := []byte("" +
+			"services:\n" +
+			"  - gitRepoID: owner/repo\n" +
+			"    gitProvider: github\n" +
+			"    previousVersion: 1.0.0\n" +
+			"    version: 1.5.0\n" +
+			"    latestRelease: true\n")
+
+		m, err := model.New(values,
+			model.WithRepoServices(map[string]entities.RepoService{"gitlab": glMock, "github": ghMock}, "gitlab"))
+		assert.NoError(t, err)
+
+		err = m.UpdateWithReposVersions("")
+		assert.NoError(t, err)
+
+		assert.Equal(t, "1.5.0", m.GitRepos[0].FromTag)
+		assert.Equal(t, "2.0.0", m.GitRepos[0].ToTag)
+		ghMock.AssertCalled(t, "GetLatestRelease", "owner/repo")
+		glMock.AssertNotCalled(t, "GetLatestRelease")
+	})
 }
 
 func TestEnrichWithGit(t *testing.T) {

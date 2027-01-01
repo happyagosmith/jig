@@ -83,33 +83,46 @@ func New(values []byte, opts ...ModelOpt) (*Model, error) {
 
 func (m *Model) UpdateWithReposVersions(rootPath string) error {
 	for i, repo := range m.GitRepos {
-		if !strings.HasPrefix(repo.CheckTag, "@") {
+		var wantTag string
+
+		switch {
+		case repo.LatestRelease:
+			svc, err := m.repoServiceFor(repo)
+			if err != nil {
+				return err
+			}
+
+			wantTag, err = svc.GetLatestRelease(repo.ID)
+			if err != nil {
+				return err
+			}
+		case strings.HasPrefix(repo.CheckTag, "@"):
+			p := strings.Split(repo.CheckTag, ":")
+			if len(p) < 2 {
+				continue
+			}
+
+			path := strings.TrimPrefix(p[0], "@")
+			if strings.HasPrefix(path, ".") {
+				path = filepath.Join(rootPath, path)
+			}
+
+			dataYaml, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+
+			y, err := yamlfile.NewYaml(dataYaml)
+			if err != nil {
+				return err
+			}
+
+			wantTag, err = y.GetValue(p[1])
+			if err != nil {
+				return err
+			}
+		default:
 			continue
-		}
-
-		p := strings.Split(repo.CheckTag, ":")
-		if len(p) < 2 {
-			continue
-		}
-
-		path := strings.TrimPrefix(p[0], "@")
-		if strings.HasPrefix(path, ".") {
-			path = filepath.Join(rootPath, path)
-		}
-
-		dataYaml, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-
-		y, err := yamlfile.NewYaml(dataYaml)
-		if err != nil {
-			return err
-		}
-
-		wantTag, err := y.GetValue(p[1])
-		if err != nil {
-			return err
 		}
 
 		if wantTag == repo.ToTag {

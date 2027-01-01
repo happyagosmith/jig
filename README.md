@@ -391,6 +391,8 @@ Each service in the services list represents a different component of the softwa
 
 The `checkVersion` field allows you to specify the file and the YAML path from which the version information should be read. An example configuration might look like '@filepath:$.a.b'.
 
+Alternatively, set `latestRelease: true` on a service to fetch the version directly from the repository's latest release on the configured Git provider (GitHub or GitLab). When both are set, `latestRelease` takes precedence over `checkVersion`.
+
 By executing the command 
 ```shell
 jig setVersions model.yaml

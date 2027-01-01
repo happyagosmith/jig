@@ -114,6 +114,19 @@ func (g Git) GetRepoURL(gitRepoID string) (string, error) {
 	return repoURL, nil
 }
 
+func (g Git) GetLatestRelease(gitRepoID string) (string, error) {
+	r, _, err := g.c.Releases.GetLatestRelease(gitRepoID)
+	if err != nil {
+		return "", err
+	}
+
+	if r.TagName == "" {
+		return "", fmt.Errorf("latest release for %q has no tag name", gitRepoID)
+	}
+
+	return r.TagName, nil
+}
+
 func (g Git) GetReleaseURL(gitRepoID, version string) (string, error) {
 	r, _, err := g.c.Releases.GetRelease(gitRepoID, version, nil)
 	if err != nil {

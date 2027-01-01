@@ -166,6 +166,25 @@ func (g GitHub) GetRepoURL(id string) (string, error) {
 	return r.GetHTMLURL(), nil
 }
 
+func (g GitHub) GetLatestRelease(id string) (string, error) {
+	owner, repo, err := splitOwnerRepo(id)
+	if err != nil {
+		return "", err
+	}
+
+	r, _, err := g.c.Repositories.GetLatestRelease(context.Background(), owner, repo)
+	if err != nil {
+		return "", err
+	}
+
+	tag := r.GetTagName()
+	if tag == "" {
+		return "", fmt.Errorf("latest release for %q has no tag name", id)
+	}
+
+	return tag, nil
+}
+
 func (g GitHub) GetReleaseURL(id, tag string) (string, error) {
 	owner, repo, err := splitOwnerRepo(id)
 	if err != nil {

@@ -50,6 +50,31 @@ func TestGitHubGetReleaseURL(t *testing.T) {
 	assert.Equal(t, "https://github.com/owner/repo/releases/tag/v1.0.0", url)
 }
 
+func TestGitHubGetLatestRelease(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/v3/repos/owner/repo/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"tag_name": "v2.1.0"})
+	})
+	mux.HandleFunc("/api/v3/repos/owner/empty/releases/latest", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"tag_name": ""})
+	})
+	srv, stop := newGitHubTestServer(mux)
+	defer stop()
+
+	g, err := clients.NewGitHubWithBaseURL("token", srv.URL+"/api/v3/")
+	assert.NoError(t, err)
+
+	tag, err := g.GetLatestRelease("owner/repo")
+	assert.NoError(t, err)
+	assert.Equal(t, "v2.1.0", tag)
+
+	_, err = g.GetLatestRelease("owner/empty")
+	assert.ErrorContains(t, err, "no tag name")
+
+	_, err = g.GetLatestRelease("invalid-id")
+	assert.ErrorContains(t, err, "owner/repo")
+}
+
 func TestGitHubGetCommits(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/v3/repos/owner/repo/compare/v0.0.0...v0.0.1", func(w http.ResponseWriter, r *http.Request) {

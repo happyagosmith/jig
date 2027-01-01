@@ -19,9 +19,11 @@ func newSetCmd() *cobra.Command {
 		Long: `The command is designed to automate the process of updating version information 
 in the [model.yaml] file. 
 
-This command works in conjunction with the checkVersion field in your model. The checkVersion 
-field should specify the file and the YAML path from which the version information should be 
-read. An example configuration might look like this:
+This command works in conjunction with the checkVersion or latestRelease fields in your model.
+If latestRelease is set to true, jig queries the repository's latest release from the configured
+Git provider (takes precedence over checkVersion). Otherwise, the checkVersion field should specify
+the file and the YAML path from which the version information should be read. An example
+configuration might look like this:
 
 services:
 	- gitRepoID: 1234
@@ -29,6 +31,12 @@ services:
 	  previousVersion: 0.0.1
 	  version: 0.0.2
 	  checkVersion: '@filepath:$.versions.a'
+	- gitRepoID: owner/repo
+	  gitProvider: github
+	  label: service3
+	  previousVersion: 0.0.1
+	  version: 0.0.2
+	  latestRelease: true
 	- gitRepoID: 5678
 	  jiraComponent: jComponent # used to retrieve the known issues from jira
 	  jiraProject: jProject # used to retrieve the known issues from jira
